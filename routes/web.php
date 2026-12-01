@@ -24,6 +24,7 @@ Route::middleware(['auth'])->group(function () {
 
     // CVs management
     Route::get('cvs', [CvController::class, 'index'])->name('cvs.index');
+    Route::get('cvs/{cv}/file', [CvController::class, 'showFile'])->name('cvs.file');
     Route::post('cvs', [CvController::class, 'store'])
         ->middleware('throttle:uploads')
         ->name('cvs.store');

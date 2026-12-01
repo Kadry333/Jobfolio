@@ -194,4 +194,36 @@ class CvWorkflowTest extends TestCase
         $response->assertSessionHasErrors(['new_cv_file']);
         $this->assertDatabaseMissing('cvs', ['name' => 'Inline 11th']);
     }
+
+    public function test_user_can_view_their_own_cv_file_and_not_others(): void
+    {
+        Storage::fake('public');
+
+        $owner = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $file = UploadedFile::fake()->create('my_cv.pdf', 100, 'application/pdf');
+        $path = $file->store('cvs', 'public');
+
+        $cv = Cv::factory()->create([
+            'user_id' => $owner->id,
+            'file_path' => $path,
+        ]);
+
+        // Owner can view
+        $this->actingAs($owner)
+            ->get(route('cvs.file', $cv))
+            ->assertOk();
+
+        // Other user is forbidden
+        $this->actingAs($otherUser)
+            ->get(route('cvs.file', $cv))
+            ->assertForbidden();
+
+        // Missing file returns 404
+        Storage::disk('public')->delete($path);
+        $this->actingAs($owner)
+            ->get(route('cvs.file', $cv))
+            ->assertNotFound();
+    }
 }

@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CvController extends Controller
 {
@@ -32,7 +33,7 @@ class CvController extends Controller
                 'id' => $cv->id,
                 'name' => $cv->name,
                 'file_path' => $cv->file_path,
-                'file_url' => $cv->file_path ? Storage::disk('public')->url($cv->file_path) : null,
+                'file_url' => $cv->file_path ? route('cvs.file', $cv) : null,
                 'is_default' => $user->default_cv_id === $cv->id,
                 'created_at' => $cv->created_at?->toFormattedDateString(),
             ];
@@ -42,6 +43,20 @@ class CvController extends Controller
             'cvs' => $cvs,
             'defaultCvId' => $user->default_cv_id,
         ]);
+    }
+
+    /**
+     * Serve a CV file directly for the owning user.
+     */
+    public function showFile(Request $request, Cv $cv): StreamedResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        abort_unless($cv->user_id === $user->id, 403);
+        abort_unless($cv->file_path && Storage::disk('public')->exists($cv->file_path), 404);
+
+        return Storage::disk('public')->response($cv->file_path);
     }
 
     /**
