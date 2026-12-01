@@ -92,6 +92,8 @@ class TrackedJobService
                 $this->jobContactRepository->createForJob($job->id, $contactDto->toArray());
             }
 
+            DB::afterCommit(fn () => DashboardService::invalidateForUser($user->id));
+
             return $job;
         });
     }
@@ -103,7 +105,7 @@ class TrackedJobService
     {
         abort_unless($job->user_id === $user->id, 403);
 
-        return DB::transaction(function () use ($job, $dto) {
+        return DB::transaction(function () use ($user, $job, $dto) {
             $this->trackedJobRepository->update($job, $dto->toArray());
 
             if ($dto->contacts !== null) {
@@ -132,6 +134,8 @@ class TrackedJobService
                 }
             }
 
+            DB::afterCommit(fn () => DashboardService::invalidateForUser($user->id));
+
             return $job->refresh();
         });
     }
@@ -143,6 +147,8 @@ class TrackedJobService
     {
         abort_unless($job->user_id === $user->id, 403);
 
-        $this->trackedJobRepository->delete($job);
+        if ($this->trackedJobRepository->delete($job)) {
+            DB::afterCommit(fn () => DashboardService::invalidateForUser($user->id));
+        }
     }
 }

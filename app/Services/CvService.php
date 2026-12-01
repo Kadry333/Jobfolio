@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Repositories\Contracts\CvRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -54,6 +55,8 @@ class CvService
             $this->userRepository->setDefaultCv($user, $cv->id);
         }
 
+        DB::afterCommit(fn () => DashboardService::invalidateForUser($user->id));
+
         return $cv;
     }
 
@@ -82,7 +85,9 @@ class CvService
             $this->userRepository->setDefaultCv($user, null);
         }
 
-        $this->cvRepository->delete($cv);
+        if ($this->cvRepository->delete($cv)) {
+            DB::afterCommit(fn () => DashboardService::invalidateForUser($user->id));
+        }
     }
 
     /**

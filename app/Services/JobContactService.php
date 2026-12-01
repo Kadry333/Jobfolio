@@ -8,6 +8,7 @@ use App\Models\TrackedJob;
 use App\Models\User;
 use App\Repositories\Contracts\JobContactRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class JobContactService
 {
@@ -34,7 +35,11 @@ class JobContactService
     {
         abort_unless($job->user_id === $user->id, 403);
 
-        return $this->jobContactRepository->createForJob($job->id, $dto->toArray());
+        $contact = $this->jobContactRepository->createForJob($job->id, $dto->toArray());
+
+        DB::afterCommit(fn () => DashboardService::invalidateForUser($user->id));
+
+        return $contact;
     }
 
     /**
@@ -46,6 +51,8 @@ class JobContactService
 
         $this->jobContactRepository->update($contact, $dto->toArray());
 
+        DB::afterCommit(fn () => DashboardService::invalidateForUser($user->id));
+
         return $contact->refresh();
     }
 
@@ -56,6 +63,8 @@ class JobContactService
     {
         abort_unless($contact->trackedJob->user_id === $user->id, 403);
 
-        $this->jobContactRepository->delete($contact);
+        if ($this->jobContactRepository->delete($contact)) {
+            DB::afterCommit(fn () => DashboardService::invalidateForUser($user->id));
+        }
     }
 }
